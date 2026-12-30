@@ -1,0 +1,30 @@
+name: Types de liens JeuxDeMots (30 000 mots)
+on:
+  push:
+    paths: ['collecte/types_jdm.py', '.github/workflows/types.yml']
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    concurrency: { group: types-jdm, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+      - id: fini
+        run: if [ -f resultats_types/TERMINE ]; then echo "oui=1" >> $GITHUB_OUTPUT; fi
+      - uses: actions/setup-python@v5
+        if: steps.fini.outputs.oui != '1'
+        with: { python-version: '3.12' }
+      - if: steps.fini.outputs.oui != '1'
+        run: python collecte/types_jdm.py
+      - name: Enregistrer
+        if: always() && steps.fini.outputs.oui != '1'
+        run: |
+          git config user.name "collecte-bot"; git config user.email "actions@users.noreply.github.com"
+          git add resultats_types
+          git commit -m "Types JDM : $(cat resultats_types/etat.json | tr -d '\n ' | head -c 300)" || echo "Rien"
+          for i in 1 2 3 4 5; do git pull --rebase && git push && break; sleep 9; done
